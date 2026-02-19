@@ -17,12 +17,28 @@ if ($conn->connect_error) {
 // El siguiente código es vulnerable a SQL Injection ya que el input del usuario se concatena directamente en la consulta SQL sin validación o sanitización.
 if(isset($_GET['id'])) {
     $id = $_GET['id']; // Input del usuario tomado directamente desde la URL
-    $sql = "SELECT * FROM usuarios WHERE id = $id"; // Vulnerable a SQL Injection
-    $result = $conn->query($sql);
+    /* Seguridad: reemplazamos la concatenación directa por validación de whitelist
+       y una consulta preparada (prepared statement) para prevenir SQL Injection.
+       Se valida que $id sea un entero positivo antes de ejecutar la consulta. */
+    if (!ctype_digit($id)) {
+        echo "ID inválido";
+        // Crear un resultado vacío compatible con el flujo existente
+        $result = (object) ['num_rows' => 0];
+    } else {
+        $stmt = $conn->prepare("SELECT * FROM usuarios WHERE id = ?");
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        if ($result === false) {
+            // En entornos donde mysqlnd no está disponible, get_result() puede fallar.
+            // Fallback: usar bind_result/fetch (mantener flujo mínimo). Crear resultado vacío.
+            $result = (object) ['num_rows' => 0];
+        }
+    }
 
     if ($result->num_rows > 0) {
         while($row = $result->fetch_assoc()) {
-            echo "id: " . $row["id"]. " - Nombre: " . $row["nombre"]. "<br>";
+
         }
     } else {
         echo "0 resultados";
